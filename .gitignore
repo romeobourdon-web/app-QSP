@@ -1,0 +1,16 @@
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+spc.sqlite3
+
+# Frontend
+node_modules/
+dist/
+
+# Local environment
+.env
+.env.local

@@ -1,0 +1,380 @@
+{
+  "settings": {
+    "active_format_id": "250",
+    "data_mode": "simulation",
+    "line_running": true,
+    "format_started_at": null,
+    "simulation_line": {
+      "cycle_seconds": 2,
+      "line_capacity": 32,
+      "nominal_rate_bph": 1800,
+      "station_window_percent": 10
+    }
+  },
+  "coefficients": [
+    { "n": 2, "A2": 1.88, "D3": 0.0, "D4": 3.27, "d2": 1.128 },
+    { "n": 3, "A2": 1.02, "D3": 0.0, "D4": 2.57, "d2": 1.693 },
+    { "n": 4, "A2": 0.73, "D3": 0.0, "D4": 2.28, "d2": 2.059 },
+    { "n": 5, "A2": 0.58, "D3": 0.0, "D4": 2.11, "d2": 2.326 },
+    { "n": 6, "A2": 0.48, "D3": 0.0, "D4": 2.0, "d2": 2.534 },
+    { "n": 7, "A2": 0.42, "D3": 0.07, "D4": 1.92, "d2": 2.704 },
+    { "n": 8, "A2": 0.37, "D3": 0.14, "D4": 1.86, "d2": 2.847 },
+    { "n": 9, "A2": 0.34, "D3": 0.18, "D4": 1.82, "d2": 2.97 },
+    { "n": 10, "A2": 0.31, "D3": 0.22, "D4": 1.78, "d2": 3.078 }
+  ],
+  "formats": [
+    { "id": "100", "label": "100 mL", "nominal_value": 100, "unit": "mL", "display_order": 1 },
+    { "id": "250", "label": "250 mL", "nominal_value": 250, "unit": "mL", "display_order": 2 },
+    { "id": "400", "label": "400 mL", "nominal_value": 400, "unit": "mL", "display_order": 3 },
+    { "id": "500", "label": "500 mL", "nominal_value": 500, "unit": "mL", "display_order": 4 }
+  ],
+  "workstations": [
+    {
+      "id": "filling",
+      "name": "Remplissage",
+      "display_order": 1,
+      "description": "Pompe à minuterie, volume net et pression d'alimentation.",
+      "icon": "droplets"
+    },
+    {
+      "id": "capping",
+      "name": "Bouchonnage",
+      "display_order": 2,
+      "description": "Têtes rotatives servo-contrôlées, bouchon vis HDPE à charnière.",
+      "icon": "gauge"
+    },
+    {
+      "id": "labeling",
+      "name": "Étiquetage",
+      "display_order": 3,
+      "description": "Applicatrice auto-adhésive face et dos avec capteur optique.",
+      "icon": "tag"
+    }
+  ],
+  "rule_templates": [
+    {
+      "rule_key": "one_point_control_limit",
+      "label": "Un point hors LSC/LIC",
+      "enabled": true,
+      "threshold": 1,
+      "severity": "violation"
+    },
+    {
+      "rule_key": "same_side_target",
+      "label": "Points consécutifs du même côté de la cible",
+      "enabled": true,
+      "threshold": 7,
+      "severity": "warning"
+    },
+    {
+      "rule_key": "monotonic_trend",
+      "label": "Points consécutifs croissants ou décroissants",
+      "enabled": true,
+      "threshold": 7,
+      "severity": "warning"
+    },
+    {
+      "rule_key": "two_of_three_outer_zone",
+      "label": "Deux points sur trois dans le tiers externe",
+      "enabled": true,
+      "threshold": 3,
+      "severity": "warning"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "filling_volume",
+      "workstation_id": "filling",
+      "name": "Volume net",
+      "kind": "variable",
+      "chart_type": "Xbar_R",
+      "unit": "mL",
+      "display_order": 1,
+      "notes": "Tolérance unilatérale basse, Cpk bas uniquement.",
+      "specs": {
+        "100": {
+          "target": 100,
+          "lower_spec": 95.5,
+          "upper_spec": null,
+          "hard_lower_spec": 91.0,
+          "subgroup_size": 5,
+          "sample_frequency": "30 min",
+          "simulation": {
+            "sigma": 0.45,
+            "baseline": 100,
+            "model_group": "filling_physics",
+            "physical_role": "volume",
+            "pressure_reference": 2.2,
+            "viscosity_reference": 1.0,
+            "pressure_compensation_gain": 0.72
+          },
+          "guidance": {
+            "cause": "Débit pompe, pression d'alimentation ou viscosité non compensée.",
+            "action": "Contrôler la pression, purger si besoin puis refaire un prélèvement."
+          }
+        },
+        "250": {
+          "target": 250,
+          "lower_spec": 241.0,
+          "upper_spec": null,
+          "hard_lower_spec": 232.0,
+          "subgroup_size": 5,
+          "sample_frequency": "30 min",
+          "simulation": {
+            "sigma": 1.2,
+            "baseline": 250,
+            "model_group": "filling_physics",
+            "physical_role": "volume",
+            "pressure_reference": 2.2,
+            "viscosity_reference": 1.0,
+            "pressure_compensation_gain": 0.72
+          },
+          "guidance": {
+            "cause": "Débit pompe, pression d'alimentation ou viscosité non compensée.",
+            "action": "Contrôler la pression, purger si besoin puis refaire un prélèvement."
+          }
+        },
+        "400": {
+          "target": 400,
+          "lower_spec": 388.0,
+          "upper_spec": null,
+          "hard_lower_spec": 376.0,
+          "subgroup_size": 5,
+          "sample_frequency": "30 min",
+          "simulation": {
+            "sigma": 1.8,
+            "baseline": 400,
+            "model_group": "filling_physics",
+            "physical_role": "volume",
+            "pressure_reference": 2.2,
+            "viscosity_reference": 1.0,
+            "pressure_compensation_gain": 0.72
+          },
+          "guidance": {
+            "cause": "Débit pompe, pression d'alimentation ou viscosité non compensée.",
+            "action": "Contrôler la pression, purger si besoin puis refaire un prélèvement."
+          }
+        },
+        "500": {
+          "target": 500,
+          "lower_spec": 485.0,
+          "upper_spec": null,
+          "hard_lower_spec": 470.0,
+          "subgroup_size": 5,
+          "sample_frequency": "30 min",
+          "simulation": {
+            "sigma": 2.2,
+            "baseline": 500,
+            "model_group": "filling_physics",
+            "physical_role": "volume",
+            "pressure_reference": 2.2,
+            "viscosity_reference": 1.0,
+            "pressure_compensation_gain": 0.72
+          },
+          "guidance": {
+            "cause": "Débit pompe, pression d'alimentation ou viscosité non compensée.",
+            "action": "Contrôler la pression, purger si besoin puis refaire un prélèvement."
+          }
+        }
+      }
+    },
+    {
+      "id": "filling_pressure",
+      "workstation_id": "filling",
+      "name": "Pression d'alimentation",
+      "kind": "variable",
+      "chart_type": "trend",
+      "unit": "bar",
+      "display_order": 2,
+      "notes": "Covariable suivie en tendance, pas une carte de contrôle séparée.",
+      "rules": [
+        { "rule_key": "monotonic_trend", "label": "Tendance pression persistante", "enabled": true, "threshold": 7, "severity": "warning" }
+      ],
+      "specs": {
+        "all": {
+          "target": 2.2,
+          "lower_spec": null,
+          "upper_spec": null,
+          "hard_lower_spec": null,
+          "hard_upper_spec": null,
+          "subgroup_size": 1,
+          "sample_frequency": "Lecture continue",
+          "simulation": {
+            "sigma": 0.012,
+            "baseline": 2.2,
+            "model_group": "filling_physics",
+            "physical_role": "pressure"
+          },
+          "guidance": {
+            "cause": "Variation pression ou compensation viscosité instable.",
+            "action": "Comparer avec le certificat matière et stabiliser l'alimentation."
+          }
+        }
+      }
+    },
+    {
+      "id": "filling_viscosity_index",
+      "workstation_id": "filling",
+      "name": "Viscosité estimée",
+      "kind": "variable",
+      "chart_type": "trend",
+      "unit": "indice",
+      "display_order": 3,
+      "notes": "Indice calculé pour exploiter le lien V proportionnel à pression / viscosité.",
+      "rules": [
+        { "rule_key": "monotonic_trend", "label": "Tendance viscosité persistante", "enabled": true, "threshold": 7, "severity": "warning" }
+      ],
+      "specs": {
+        "all": {
+          "target": 1.0,
+          "lower_spec": null,
+          "upper_spec": null,
+          "hard_lower_spec": null,
+          "hard_upper_spec": null,
+          "subgroup_size": 1,
+          "sample_frequency": "Calcul à chaque cycle simulé",
+          "simulation": {
+            "sigma": 0.004,
+            "baseline": 1.0,
+            "model_group": "filling_physics",
+            "physical_role": "viscosity_index"
+          },
+          "guidance": {
+            "cause": "Variation de viscosité fournisseur ou température produit.",
+            "action": "Comparer pression, volume net et certificat matière ; ajuster la pression de remplissage si nécessaire."
+          }
+        }
+      }
+    },
+    {
+      "id": "capping_torque",
+      "workstation_id": "capping",
+      "name": "Couple de serrage",
+      "kind": "variable",
+      "chart_type": "Xbar_R",
+      "unit": "N.m",
+      "display_order": 1,
+      "notes": "Hypothèse de départ modifiable.",
+      "specs": {
+        "all": {
+          "target": 1.35,
+          "lower_spec": 1.05,
+          "upper_spec": 1.65,
+          "hard_lower_spec": null,
+          "hard_upper_spec": null,
+          "subgroup_size": 5,
+          "sample_frequency": "5 mesures par prélèvement",
+          "simulation": { "sigma": 0.045, "baseline": 1.35 },
+          "guidance": {
+            "cause": "Réglage tête de bouchonnage, usure ou changement lot bouchons.",
+            "action": "Contrôler le couple machine et isoler les flacons du dernier prélèvement."
+          }
+        }
+      }
+    },
+    {
+      "id": "capping_vertical_travel",
+      "workstation_id": "capping",
+      "name": "Course verticale",
+      "kind": "variable",
+      "chart_type": "Xbar_R",
+      "unit": "mm",
+      "display_order": 2,
+      "notes": "Engagement du bouchon, hypothèse de départ modifiable.",
+      "specs": {
+        "all": {
+          "target": 8.0,
+          "lower_spec": 7.0,
+          "upper_spec": 9.0,
+          "hard_lower_spec": null,
+          "hard_upper_spec": null,
+          "subgroup_size": 5,
+          "sample_frequency": "5 mesures par prélèvement",
+          "simulation": { "sigma": 0.12, "baseline": 8.0 },
+          "guidance": {
+            "cause": "Butée verticale, hauteur flacon ou dérive servo.",
+            "action": "Vérifier la butée et lancer un contrôle de redémarrage."
+          }
+        }
+      }
+    },
+    {
+      "id": "labeling_position_xy",
+      "workstation_id": "labeling",
+      "name": "Position X/Y",
+      "kind": "variable",
+      "chart_type": "Xbar_R",
+      "unit": "mm",
+      "display_order": 1,
+      "notes": "Écart au centre, tolérance confirmée.",
+      "specs": {
+        "all": {
+          "target": 0,
+          "lower_spec": -2,
+          "upper_spec": 2,
+          "hard_lower_spec": null,
+          "hard_upper_spec": null,
+          "subgroup_size": 5,
+          "sample_frequency": "5 flacons par prélèvement",
+          "simulation": { "sigma": 0.25, "baseline": 0 },
+          "guidance": {
+            "cause": "Butée format, cellule ou tension bobine étiquette.",
+            "action": "Recaler l'applicatrice et valider face plus dos."
+          }
+        }
+      }
+    },
+    {
+      "id": "labeling_angle",
+      "workstation_id": "labeling",
+      "name": "Orientation angulaire",
+      "kind": "variable",
+      "chart_type": "Xbar_R",
+      "unit": "deg",
+      "display_order": 2,
+      "notes": "Hypothèse de départ modifiable.",
+      "specs": {
+        "all": {
+          "target": 0,
+          "lower_spec": -3,
+          "upper_spec": 3,
+          "hard_lower_spec": null,
+          "hard_upper_spec": null,
+          "subgroup_size": 5,
+          "sample_frequency": "5 flacons par prélèvement",
+          "simulation": { "sigma": 0.35, "baseline": 0 },
+          "guidance": {
+            "cause": "Rotation flacon, pression rouleau ou position cellule.",
+            "action": "Contrôler le guidage flacon et refaire le réglage format."
+          }
+        }
+      }
+    },
+    {
+      "id": "labeling_label_dimension",
+      "workstation_id": "labeling",
+      "name": "Côte de l'étiquette",
+      "kind": "variable",
+      "chart_type": "Xbar_R",
+      "unit": "mm",
+      "display_order": 3,
+      "notes": "Écart mesuré entre la position attendue et la cote réelle de pose de l'étiquette.",
+      "specs": {
+        "all": {
+          "target": 0,
+          "lower_spec": -1.5,
+          "upper_spec": 1.5,
+          "hard_lower_spec": null,
+          "hard_upper_spec": null,
+          "subgroup_size": 5,
+          "sample_frequency": "5 flacons par prélèvement",
+          "simulation": { "sigma": 0.18, "baseline": 0 },
+          "guidance": {
+            "cause": "Réglage applicatrice, tension bobine ou repère format instable.",
+            "action": "Recaler la cote d'application, contrôler le guidage flacon et valider un nouveau prélèvement."
+          }
+        }
+      }
+    }
+  ]
+}
