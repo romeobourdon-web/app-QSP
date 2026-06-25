@@ -29,7 +29,6 @@ import {
   CartesianGrid,
   Line,
   LineChart,
-  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -564,47 +563,15 @@ function CourseChartLegend({ limits, unit, range = false }) {
   );
 }
 
-function CourseMethodPanel({ chart }) {
-  if (chart?.chart_type !== "Xbar_R") return null;
-  return (
-    <section className="course-method-panel">
-      <div>
-        <span className="eyebrow">Cours MSP · Shewhart</span>
-        <h2>Carte moyenne-étendue : prélèvement, moyenne, étendue, limites</h2>
-      </div>
-      <div className="method-steps">
-        <span>1. Paramètre critique</span>
-        <span>2. Capabilité mesure</span>
-        <span>3. Relevé de n pièces</span>
-        <span>4. Moyennes X̄ et étendues R</span>
-        <span>5. Limites A2, D3, D4</span>
-        <span>6. Suivi et pilotage</span>
-      </div>
-      <div className="course-note">
-        <strong>Moyennes :</strong> détecte un décentrage du réglage. <strong>Étendues :</strong> détecte une dégradation de la dispersion ; si R augmente, la capabilité chute.
-      </div>
-    </section>
-  );
-}
-
 function ControlChart({ title, data, limits, unit, range = false, height = 300 }) {
-  const hasControlZone =
-    !range &&
-    limits?.target !== null &&
-    limits?.target !== undefined &&
-    limits?.lower_control !== null &&
-    limits?.lower_control !== undefined &&
-    limits?.upper_control !== null &&
-    limits?.upper_control !== undefined;
-  const lowerThird = hasControlZone ? limits.target - (limits.target - limits.lower_control) / 3 : null;
-  const upperThird = hasControlZone ? limits.target + (limits.upper_control - limits.target) / 3 : null;
-  const stroke = range ? "#7c3aed" : "#2563eb";
+  const stroke = range ? "#334155" : "#1d4ed8";
+  const targetLabel = range ? `R barre = ${displayMetric(limits?.target, 3)}` : `Cible = ${displayMetric(limits?.target, 3)}`;
 
   return (
     <section className={`chart-section ${range ? "range-chart" : "mean-chart"}`}>
       <div className="chart-title">
         <div>
-          <span className="chart-kicker">{range ? "Étendues (R)" : "Moyennes (X̄)"}</span>
+          <span className="chart-kicker">{range ? "Carte R · surveille la dispersion" : "Carte X̄ · surveille le réglage"}</span>
           <h2>{title}</h2>
         </div>
         <CourseChartLegend limits={limits} unit={unit} range={range} />
@@ -612,10 +579,22 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
       <div className="chart-box">
         {data?.length ? (
           <ResponsiveContainer width="100%" height={height}>
-            <LineChart data={data} margin={{ top: 18, right: 58, bottom: 4, left: 4 }}>
+            <LineChart data={data} margin={{ top: 16, right: 112, bottom: 10, left: 6 }}>
               <CartesianGrid strokeDasharray="4 4" stroke="#d7dee8" vertical />
-              <XAxis dataKey="index" tickLine={false} axisLine={false} />
-              <YAxis tickLine={false} axisLine={false} width={62} domain={range ? [0, "auto"] : ["auto", "auto"]} />
+              <XAxis
+                dataKey="index"
+                tickLine={{ stroke: "#94a3b8" }}
+                axisLine={{ stroke: "#64748b" }}
+                tick={{ fill: "#475569", fontSize: 12, fontWeight: 700 }}
+                label={{ value: "Sous-groupe", position: "insideBottom", offset: -8, fill: "#64748b", fontSize: 12, fontWeight: 800 }}
+              />
+              <YAxis
+                tickLine={{ stroke: "#94a3b8" }}
+                axisLine={{ stroke: "#64748b" }}
+                tick={{ fill: "#475569", fontSize: 12, fontWeight: 700 }}
+                width={62}
+                domain={range ? [0, "auto"] : ["auto", "auto"]}
+              />
               <Tooltip
                 formatter={(value) => displayValue(value, unit)}
                 labelFormatter={(label, rows) => {
@@ -623,40 +602,39 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
                   return `Sous-groupe ${label}${item?.timestamp ? ` · ${formatTime(item.timestamp)}` : ""}`;
                 }}
               />
-              {hasControlZone && <ReferenceArea y1={limits.lower_control} y2={lowerThird} fill="#fef3c7" fillOpacity={0.72} />}
-              {hasControlZone && <ReferenceArea y1={upperThird} y2={limits.upper_control} fill="#fef3c7" fillOpacity={0.72} />}
-              {hasControlZone && <ReferenceArea y1={lowerThird} y2={upperThird} fill="#dcfce7" fillOpacity={0.7} />}
               {limits?.target !== null && limits?.target !== undefined && (
                 <ReferenceLine
                   y={limits.target}
-                  stroke={range ? "#7c3aed" : "#3b82f6"}
-                  strokeWidth={1.8}
-                  label={{ value: range ? `R barre=${displayMetric(limits.target, 3)}` : `Cible=${displayMetric(limits.target, 3)}`, position: "insideLeft", fill: range ? "#7c3aed" : "#3b82f6", fontSize: 11 }}
+                  stroke={range ? "#334155" : "#2563eb"}
+                  strokeWidth={2}
+                  label={{ value: targetLabel, position: "insideLeft", fill: range ? "#334155" : "#2563eb", fontSize: 12, fontWeight: 800 }}
                 />
               )}
               {limits?.lower_control !== null && limits?.lower_control !== undefined && (
                 <ReferenceLine
                   y={limits.lower_control}
                   stroke="#ef4444"
-                  strokeDasharray="6 4"
-                  label={{ value: `Lim inf=${displayMetric(limits.lower_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 11 }}
+                  strokeDasharray="7 5"
+                  strokeWidth={1.8}
+                  label={{ value: `Lim inf contrôle = ${displayMetric(limits.lower_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 12, fontWeight: 800 }}
                 />
               )}
               {limits?.upper_control !== null && limits?.upper_control !== undefined && (
                 <ReferenceLine
                   y={limits.upper_control}
                   stroke="#ef4444"
-                  strokeDasharray="6 4"
-                  label={{ value: `Lim sup=${displayMetric(limits.upper_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 11 }}
+                  strokeDasharray="7 5"
+                  strokeWidth={1.8}
+                  label={{ value: `Lim sup contrôle = ${displayMetric(limits.upper_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 12, fontWeight: 800 }}
                 />
               )}
               {limits?.lower_spec !== null && limits?.lower_spec !== undefined && (
-                <ReferenceLine y={limits.lower_spec} stroke="#111827" strokeDasharray="3 3" label={{ value: "IT/TI", position: "insideBottomLeft", fill: "#111827", fontSize: 11 }} />
+                <ReferenceLine y={limits.lower_spec} stroke="#111827" strokeDasharray="3 4" label={{ value: "IT / TI", position: "insideBottomLeft", fill: "#111827", fontSize: 12, fontWeight: 800 }} />
               )}
               {limits?.upper_spec !== null && limits?.upper_spec !== undefined && (
-                <ReferenceLine y={limits.upper_spec} stroke="#111827" strokeDasharray="3 3" label={{ value: "IT/TS", position: "insideTopLeft", fill: "#111827", fontSize: 11 }} />
+                <ReferenceLine y={limits.upper_spec} stroke="#111827" strokeDasharray="3 4" label={{ value: "IT / TS", position: "insideTopLeft", fill: "#111827", fontSize: 12, fontWeight: 800 }} />
               )}
-              <Line type="monotone" dataKey="value" stroke={stroke} strokeWidth={2.4} dot={<ChartDot />} isAnimationActive={false} />
+              <Line type="monotone" dataKey="value" stroke={stroke} strokeWidth={2.6} dot={<ChartDot />} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
         ) : (
@@ -671,44 +649,26 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
   );
 }
 
-function QspCoursePanel({ chart }) {
+function CourseControlSummary({ chart }) {
   const interpretation = qspInterpretation(chart);
+  if (chart?.chart_type !== "Xbar_R") return null;
   return (
-    <section className="qsp-panel">
+    <section className="course-summary-panel">
       <div>
-        <span className="eyebrow">Lecture QSP · extrait du cours cartes de contrôle</span>
-        <h2>{interpretation.main}</h2>
-        <p>La carte moyenne-étendue permet d'anticiper les dérives avant de fabriquer hors tolérances.</p>
+        <span className="eyebrow">Cours MSP · Shewhart</span>
+        <h2>Carte moyenne-étendue</h2>
+        <p>X̄ surveille le réglage. R surveille la dispersion. Objectif : détecter la dérive avant le hors-tolérance.</p>
       </div>
-      <div className="qsp-grid">
-        <span>
-          <small>Carte des moyennes X̄</small>
-          <strong>{interpretation.mean}</strong>
-        </span>
-        <span>
-          <small>Carte des étendues R</small>
-          <strong>{interpretation.range}</strong>
-        </span>
-        <span>
-          <small>Suivi - pilotage</small>
-          <strong>{interpretation.action}</strong>
-        </span>
+      <div className="course-summary-read">
+        <strong>{interpretation.main}</strong>
+        <span>{interpretation.action}</span>
       </div>
-      {chart?.chart_type === "Xbar_R" && (
-        <>
-          <div className="formula-strip">
-            <code>X̄ = moyenne du sous-groupe</code>
-            <code>R = max - min</code>
-            <code>Lim sup X̄ = cible + A2.R̄</code>
-            <code>Lim inf X̄ = cible - A2.R̄</code>
-            <code>Lim sup R = D4.R̄</code>
-            <code>Lim inf R = D3.R̄</code>
-          </div>
-          <div className="course-validation">
-            Après réglage, le nouveau point doit se situer dans le tiers central de la carte des moyennes pour valider le réglage.
-          </div>
-        </>
-      )}
+      <div className="formula-strip compact">
+        <code>X̄ = moyenne</code>
+        <code>R = max - min</code>
+        <code>Lim X̄ = cible ± A2.R̄</code>
+        <code>Lim R = D3/D4.R̄</code>
+      </div>
     </section>
   );
 }
@@ -1051,10 +1011,9 @@ function ChartView({ config, status, route, role, setRoute, refresh }) {
 
       <div className="chart-layout">
         <div className="chart-main">
-          <CourseMethodPanel chart={chart} />
-          <QspCoursePanel chart={chart} />
+          <CourseControlSummary chart={chart} />
           <ControlChart
-            title={parameter.chart_type === "Xbar_R" ? "Carte des moyennes — détection d'un décentrage du procédé" : "Carte de contrôle"}
+            title={parameter.chart_type === "Xbar_R" ? "Moyennes" : "Carte de contrôle"}
             data={chart?.points || []}
             limits={chart?.limits}
             unit={chart?.unit}
@@ -1062,7 +1021,7 @@ function ChartView({ config, status, route, role, setRoute, refresh }) {
           />
           {parameter.chart_type === "Xbar_R" && (
             <ControlChart
-              title="Carte des étendues (R) — détecte une dégradation de la dispersion"
+              title="Étendues"
               data={chart?.range_points || []}
               limits={chart?.range_limits}
               unit={chart?.unit}
