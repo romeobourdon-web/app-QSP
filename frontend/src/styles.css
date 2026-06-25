@@ -77,6 +77,10 @@ button {
 .brand small {
   color: var(--muted);
   font-size: 12px;
+  max-width: 310px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .header-controls,
@@ -262,6 +266,7 @@ button:disabled {
 .detail-heading,
 .chart-header,
 .config-section,
+.course-method-panel,
 .qsp-panel,
 .config-tree,
 .norms-panel,
@@ -285,6 +290,17 @@ button:disabled {
 
 .operator-hero h1 {
   font-size: clamp(30px, 4vw, 48px);
+}
+
+.project-authors {
+  display: inline-block;
+  margin-top: 10px;
+  border-left: 4px solid var(--blue);
+  background: #eef6ff;
+  color: #1e3a8a;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 900;
 }
 
 .line-kpi-row {
@@ -674,7 +690,8 @@ p {
 .chart-section,
 .operator-panel,
 .side-section,
-.qsp-panel {
+.qsp-panel,
+.course-method-panel {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
@@ -683,13 +700,28 @@ p {
 .chart-title,
 .side-section,
 .operator-panel,
-.qsp-panel {
+.qsp-panel,
+.course-method-panel {
   padding: 16px;
 }
 
 .chart-title {
-  display: grid;
-  gap: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-left: 5px solid #2563eb;
+}
+
+.range-chart .chart-title {
+  border-left-color: #7c3aed;
+}
+
+.chart-kicker {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 950;
+  text-transform: uppercase;
 }
 
 .chart-legend {
@@ -717,6 +749,100 @@ p {
 
 .chart-legend strong {
   font-size: 12px;
+}
+
+.course-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+  max-width: 580px;
+}
+
+.course-chart-legend span {
+  display: grid;
+  gap: 2px;
+  min-width: 112px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f8fafc;
+  padding: 7px 9px;
+}
+
+.course-chart-legend span.target {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.course-chart-legend span.control {
+  border-color: #fecaca;
+  background: #fff1f2;
+}
+
+.course-chart-legend span.tolerance {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+}
+
+.course-chart-legend small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 950;
+  text-transform: uppercase;
+}
+
+.course-chart-legend strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.course-method-panel {
+  display: grid;
+  gap: 14px;
+  border-left: 5px solid #111827;
+}
+
+.course-method-panel h2 {
+  font-size: 20px;
+}
+
+.course-method-panel p,
+.qsp-panel p {
+  color: #475569;
+  font-size: 14px;
+}
+
+.method-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid #dbe4ef;
+  border-radius: 8px;
+  background: #dbe4ef;
+}
+
+.method-steps span {
+  display: grid;
+  align-content: center;
+  min-height: 58px;
+  background: #f8fafc;
+  color: #263247;
+  padding: 9px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.course-note,
+.course-validation {
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .qsp-panel {
@@ -1513,7 +1639,8 @@ pre {
 
   .line-kpi-row,
   .changeover-panel,
-  .qsp-grid {
+  .qsp-grid,
+  .method-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1595,7 +1722,8 @@ pre {
   .line-meta,
   .detail-heading,
   .chart-header,
-  .section-title {
+  .section-title,
+  .chart-title {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -1604,8 +1732,13 @@ pre {
     grid-template-columns: 1fr;
   }
 
-  .qsp-grid {
+  .qsp-grid,
+  .method-steps {
     grid-template-columns: 1fr;
+  }
+
+  .course-chart-legend {
+    justify-content: flex-start;
   }
 
   .norm-tabs,

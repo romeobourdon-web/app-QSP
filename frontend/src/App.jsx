@@ -60,6 +60,8 @@ const DRIFT_TYPES = [
   ["attribute_spike", "Pic défauts attributs"],
 ];
 
+const PROJECT_AUTHORS = "Roméo B · Valentin D · Dimitri S · Ines L";
+
 function flattenParameters(config) {
   return (config?.workstations || []).flatMap((station) =>
     station.parameters.map((parameter) => ({ ...parameter, station_name: station.name })),
@@ -237,7 +239,7 @@ function Header({ config, status, role, setRole, route, setRoute, refresh }) {
         <Factory size={25} />
         <span>
           <strong>MSP/SPC</strong>
-          <small>Ligne savon liquide</small>
+          <small>Projet QSP · {PROJECT_AUTHORS}</small>
         </span>
       </button>
 
@@ -315,6 +317,7 @@ function HomeLine({ status, config, setRoute, role, refresh }) {
           <p>
             Format unique sur ligne : {activeFormat?.label || status?.active_format_id} · cycle {lineState.cycle_seconds || 2}s · suivi MSP en temps réel
           </p>
+          <span className="project-authors">Projet QSP — {PROJECT_AUTHORS}</span>
         </div>
         {lineRunning ? <StatusBadge status={status?.global_status || "ok"} /> : <span className="status-badge stopped">Arrêt changement série</span>}
       </section>
@@ -521,7 +524,7 @@ function qspInterpretation(chart) {
       main: "Une tendance croissante ou décroissante apparaît.",
       mean: "La carte X̄ anticipe une dérive avant le hors-tolérance.",
       range: "Surveiller R pour distinguer dérive de réglage et dispersion.",
-      action: "Intervenir si le dernier point approche LSC/LIC, puis valider dans le tiers central.",
+      action: "Intervenir si le dernier point approche des limites de contrôle, puis valider dans le tiers central.",
     };
   }
   return {
@@ -530,6 +533,58 @@ function qspInterpretation(chart) {
     range: "La carte R ne montre pas de dégradation de dispersion.",
     action: "Poursuivre la production et le prélèvement.",
   };
+}
+
+function CourseChartLegend({ limits, unit, range = false }) {
+  const rows = range
+    ? [
+        ["R barre", limits?.target, "target"],
+        ["Lim sup. de contrôle", limits?.upper_control, "control"],
+        ["Lim inf. de contrôle", limits?.lower_control, "control"],
+      ]
+    : [
+        ["Cible", limits?.target, "target"],
+        ["Lim sup. de contrôle", limits?.upper_control, "control"],
+        ["Lim inf. de contrôle", limits?.lower_control, "control"],
+        ["TI / IT basse", limits?.lower_spec, "tolerance"],
+        ["TS / IT haute", limits?.upper_spec, "tolerance"],
+      ];
+
+  return (
+    <div className="course-chart-legend" aria-label="Repères de la carte de contrôle">
+      {rows
+        .filter(([, value]) => value !== null && value !== undefined)
+        .map(([label, value, kind]) => (
+          <span className={kind} key={label}>
+            <small>{label}</small>
+            <strong>{displayValue(value, unit)}</strong>
+          </span>
+        ))}
+    </div>
+  );
+}
+
+function CourseMethodPanel({ chart }) {
+  if (chart?.chart_type !== "Xbar_R") return null;
+  return (
+    <section className="course-method-panel">
+      <div>
+        <span className="eyebrow">Cours MSP · Shewhart</span>
+        <h2>Carte moyenne-étendue : prélèvement, moyenne, étendue, limites</h2>
+      </div>
+      <div className="method-steps">
+        <span>1. Paramètre critique</span>
+        <span>2. Capabilité mesure</span>
+        <span>3. Relevé de n pièces</span>
+        <span>4. Moyennes X̄ et étendues R</span>
+        <span>5. Limites A2, D3, D4</span>
+        <span>6. Suivi et pilotage</span>
+      </div>
+      <div className="course-note">
+        <strong>Moyennes :</strong> détecte un décentrage du réglage. <strong>Étendues :</strong> détecte une dégradation de la dispersion ; si R augmente, la capabilité chute.
+      </div>
+    </section>
+  );
 }
 
 function ControlChart({ title, data, limits, unit, range = false, height = 300 }) {
@@ -546,9 +601,13 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
   const stroke = range ? "#7c3aed" : "#2563eb";
 
   return (
-    <section className="chart-section">
+    <section className={`chart-section ${range ? "range-chart" : "mean-chart"}`}>
       <div className="chart-title">
-        <h2>{title}</h2>
+        <div>
+          <span className="chart-kicker">{range ? "Étendues (R)" : "Moyennes (X̄)"}</span>
+          <h2>{title}</h2>
+        </div>
+        <CourseChartLegend limits={limits} unit={unit} range={range} />
       </div>
       <div className="chart-box">
         {data?.length ? (
@@ -572,7 +631,7 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
                   y={limits.target}
                   stroke={range ? "#7c3aed" : "#3b82f6"}
                   strokeWidth={1.8}
-                  label={{ value: range ? `R̄=${displayMetric(limits.target, 3)}` : `Cible=${displayMetric(limits.target, 3)}`, position: "insideLeft", fill: range ? "#7c3aed" : "#3b82f6", fontSize: 11 }}
+                  label={{ value: range ? `R barre=${displayMetric(limits.target, 3)}` : `Cible=${displayMetric(limits.target, 3)}`, position: "insideLeft", fill: range ? "#7c3aed" : "#3b82f6", fontSize: 11 }}
                 />
               )}
               {limits?.lower_control !== null && limits?.lower_control !== undefined && (
@@ -580,7 +639,7 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
                   y={limits.lower_control}
                   stroke="#ef4444"
                   strokeDasharray="6 4"
-                  label={{ value: range ? `LIC_R=${displayMetric(limits.lower_control, 3)}` : `LIC=${displayMetric(limits.lower_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 11 }}
+                  label={{ value: `Lim inf=${displayMetric(limits.lower_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 11 }}
                 />
               )}
               {limits?.upper_control !== null && limits?.upper_control !== undefined && (
@@ -588,14 +647,14 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
                   y={limits.upper_control}
                   stroke="#ef4444"
                   strokeDasharray="6 4"
-                  label={{ value: range ? `LSC_R=${displayMetric(limits.upper_control, 3)}` : `LSC=${displayMetric(limits.upper_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 11 }}
+                  label={{ value: `Lim sup=${displayMetric(limits.upper_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 11 }}
                 />
               )}
               {limits?.lower_spec !== null && limits?.lower_spec !== undefined && (
-                <ReferenceLine y={limits.lower_spec} stroke="#6b7280" strokeDasharray="3 3" label={{ value: "TI", position: "insideBottomLeft", fill: "#6b7280", fontSize: 11 }} />
+                <ReferenceLine y={limits.lower_spec} stroke="#111827" strokeDasharray="3 3" label={{ value: "IT/TI", position: "insideBottomLeft", fill: "#111827", fontSize: 11 }} />
               )}
               {limits?.upper_spec !== null && limits?.upper_spec !== undefined && (
-                <ReferenceLine y={limits.upper_spec} stroke="#6b7280" strokeDasharray="3 3" label={{ value: "TS", position: "insideTopLeft", fill: "#6b7280", fontSize: 11 }} />
+                <ReferenceLine y={limits.upper_spec} stroke="#111827" strokeDasharray="3 3" label={{ value: "IT/TS", position: "insideTopLeft", fill: "#111827", fontSize: 11 }} />
               )}
               <Line type="monotone" dataKey="value" stroke={stroke} strokeWidth={2.4} dot={<ChartDot />} isAnimationActive={false} />
             </LineChart>
@@ -605,7 +664,7 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
         )}
       </div>
       <div className="chart-footer">
-        <span>{data?.length || 0} sous-groupes</span>
+        <span>{data?.length || 0} sous-groupes{range ? " · carte R" : ` · prélèvement n=${data?.at(-1)?.raw_count || "—"}`}</span>
         <span>Dernier : {formatTime(data?.at(-1)?.timestamp)}</span>
       </div>
     </section>
@@ -617,30 +676,38 @@ function QspCoursePanel({ chart }) {
   return (
     <section className="qsp-panel">
       <div>
-        <span className="eyebrow">Lecture QSP</span>
+        <span className="eyebrow">Lecture QSP · extrait du cours cartes de contrôle</span>
         <h2>{interpretation.main}</h2>
+        <p>La carte moyenne-étendue permet d'anticiper les dérives avant de fabriquer hors tolérances.</p>
       </div>
       <div className="qsp-grid">
         <span>
-          <small>Moyenne X̄</small>
+          <small>Carte des moyennes X̄</small>
           <strong>{interpretation.mean}</strong>
         </span>
         <span>
-          <small>Étendue R</small>
+          <small>Carte des étendues R</small>
           <strong>{interpretation.range}</strong>
         </span>
         <span>
-          <small>Action</small>
+          <small>Suivi - pilotage</small>
           <strong>{interpretation.action}</strong>
         </span>
       </div>
       {chart?.chart_type === "Xbar_R" && (
-        <div className="formula-strip">
-          <code>LSC_X̄ = cible + A2.R̄</code>
-          <code>LIC_X̄ = cible - A2.R̄</code>
-          <code>LSC_R = D4.R̄</code>
-          <code>LIC_R = D3.R̄</code>
-        </div>
+        <>
+          <div className="formula-strip">
+            <code>X̄ = moyenne du sous-groupe</code>
+            <code>R = max - min</code>
+            <code>Lim sup X̄ = cible + A2.R̄</code>
+            <code>Lim inf X̄ = cible - A2.R̄</code>
+            <code>Lim sup R = D4.R̄</code>
+            <code>Lim inf R = D3.R̄</code>
+          </div>
+          <div className="course-validation">
+            Après réglage, le nouveau point doit se situer dans le tiers central de la carte des moyennes pour valider le réglage.
+          </div>
+        </>
       )}
     </section>
   );
@@ -664,7 +731,7 @@ function OperatorSummary({ chart }) {
         <strong>{displayValue(chart?.limits?.target, chart?.unit)}</strong>
       </div>
       <div className="metric-row">
-        <span>LIC / LSC contrôle</span>
+        <span>Lim inf. / sup. contrôle</span>
         <strong>
           {displayValue(chart?.limits?.lower_control, chart?.unit)} / {displayValue(chart?.limits?.upper_control, chart?.unit)}
         </strong>
@@ -776,11 +843,11 @@ function RulesDetectionPanel({ chart, onRuleChange }) {
   const rules = chart?.rules || [];
   const byKey = Object.fromEntries(rules.map((rule) => [rule.rule_key, rule]));
   const rows = [
-    ["R1", "one_point_control_limit", "R1 — Point hors LSC/LIC", "—"],
-    ["R2", "same_side_target", "R2 — k points du même côté de la cible", 7],
-    ["R3", "monotonic_trend", "R3 — k points consécutifs en tendance", 7],
-    ["R4", "two_of_three_outer_zone", "R4 — 2/3 points dans zone externe (Nelson)", 3],
-    ["R5", "oscillation", "R5 — Oscillation anormale", 14],
+    ["R1", "one_point_control_limit", "Point hors limite de contrôle", "Régler le procédé de l'écart avec la cible.", "—"],
+    ["R2", "same_side_target", "k points du même côté de la cible", "Chercher l'origine du décentrage et recaler vers la cible.", 7],
+    ["R3", "monotonic_trend", "k points consécutifs croissants ou décroissants", "Intervenir si le dernier point approche des limites.", 7],
+    ["R4", "two_of_three_outer_zone", "2/3 points dans le tiers externe", "Surveiller une perte de stabilité avant le hors-limite.", 3],
+    ["R5", "oscillation", "Oscillation anormale", "Vérifier alternance de causes spéciales ou mesure instable.", 14],
   ];
 
   return (
@@ -790,18 +857,20 @@ function RulesDetectionPanel({ chart, onRuleChange }) {
         <thead>
           <tr>
             <th>Règle</th>
-            <th>Description</th>
+            <th>Lecture cours</th>
+            <th>Action de pilotage</th>
             <th>Actif</th>
             <th>Seuil k</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map(([code, key, description, defaultThreshold]) => {
+          {rows.map(([code, key, description, action, defaultThreshold]) => {
             const rule = byKey[key];
             return (
               <tr key={key}>
                 <td>{code}</td>
                 <td>{description}</td>
+                <td>{action}</td>
                 <td>
                   <input
                     type="checkbox"
@@ -982,9 +1051,10 @@ function ChartView({ config, status, route, role, setRoute, refresh }) {
 
       <div className="chart-layout">
         <div className="chart-main">
+          <CourseMethodPanel chart={chart} />
           <QspCoursePanel chart={chart} />
           <ControlChart
-            title={parameter.chart_type === "Xbar_R" ? "Carte des moyennes (X̄) — détecte un décentrage" : "Carte de contrôle"}
+            title={parameter.chart_type === "Xbar_R" ? "Carte des moyennes — détection d'un décentrage du procédé" : "Carte de contrôle"}
             data={chart?.points || []}
             limits={chart?.limits}
             unit={chart?.unit}
@@ -1382,8 +1452,8 @@ function NormsPage() {
         {activeTab === "shewhart" && (
           <div className="norm-content">
             <h2>ISO 7870-2 — Cartes de Shewhart</h2>
-            <p>Les limites de contrôle sont calculées à partir du procédé : LSC_X̄ = cible + A2.R̄, LIC_X̄ = cible − A2.R̄, LSC_R = D4.R̄ et LIC_R = D3.R̄. Les zones A/B/C aident à détecter un déréglage avant le hors-limite.</p>
-            <p>Règles visibles dans l'outil : R1 point hors LSC/LIC, R2 série du même côté de la cible, R3 tendance monotone, R4 deux points sur trois en zone externe, R5 oscillation anormale.</p>
+            <p>Les limites de contrôle sont calculées à partir du procédé : limite sup. X̄ = cible + A2.R̄, limite inf. X̄ = cible − A2.R̄, limite sup. R = D4.R̄ et limite inf. R = D3.R̄. Les zones A/B/C aident à détecter un déréglage avant le hors-limite.</p>
+            <p>Règles visibles dans l'outil : R1 point hors limites de contrôle, R2 série du même côté de la cible, R3 tendance monotone, R4 deux points sur trois en zone externe, R5 oscillation anormale.</p>
           </div>
         )}
 
