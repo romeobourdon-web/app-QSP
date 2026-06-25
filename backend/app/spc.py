@@ -313,6 +313,12 @@ def build_xbar_r_chart(
             "lower_control": round_or_none(range_lower),
             "upper_control": round_or_none(range_upper),
         },
+        "coefficients": {
+            "A2": round_or_none(a2),
+            "D2": round_or_none(d2),
+            "D3": round_or_none(d3),
+            "D4": round_or_none(d4),
+        },
         "points": points,
         "range_points": range_points,
         "issues": rule_issues + spec_issues,

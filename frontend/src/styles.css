@@ -741,7 +741,8 @@ p {
 .chart-section,
 .operator-panel,
 .side-section,
-.course-summary-panel {
+.course-summary-panel,
+.calculation-details {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
@@ -835,16 +836,23 @@ p {
 
 .course-chart-legend span.control::before {
   border-top-color: #ef4444;
-  border-top-style: dashed;
 }
 
 .course-chart-legend span.tolerance::before {
   border-top-color: #111827;
+}
+
+.course-chart-legend span.target::before {
   border-top-style: dashed;
+}
+
+.course-chart-legend span.missing {
+  opacity: 0.56;
 }
 
 .range-chart .course-chart-legend span.target::before {
   border-top-color: #334155;
+  border-top-style: solid;
 }
 
 .course-chart-legend small {
@@ -857,6 +865,122 @@ p {
 .course-chart-legend strong {
   color: var(--ink);
   font-size: 12px;
+}
+
+.it-annotation line,
+.it-annotation path {
+  fill: none;
+  stroke: #111827;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.it-annotation text {
+  fill: #111827;
+  font-size: 12px;
+  font-weight: 950;
+}
+
+.calculation-details {
+  border-left: 5px solid #2563eb;
+}
+
+.calculation-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.calculation-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.calculation-details summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.calculation-details summary small {
+  color: var(--muted);
+  font-weight: 850;
+}
+
+.calculation-details[open] summary {
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.calculation-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 16px;
+}
+
+.calc-card {
+  display: grid;
+  gap: 12px;
+  border: 1px solid #dbe4ef;
+  border-radius: 8px;
+  background: #fbfdff;
+  padding: 14px;
+}
+
+.calc-card h3 {
+  font-size: 16px;
+}
+
+.calc-card p {
+  color: var(--muted);
+  font-weight: 750;
+}
+
+.calc-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.calc-values span {
+  display: grid;
+  gap: 3px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #fff;
+  padding: 9px 10px;
+}
+
+.calc-values small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 950;
+}
+
+.calc-values strong {
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.calc-formulas {
+  display: grid;
+  gap: 7px;
+}
+
+.calc-formulas code {
+  overflow-x: auto;
+  border: 1px solid #dbe4ef;
+  border-radius: 7px;
+  background: #eef4fb;
+  padding: 8px 10px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 850;
+  white-space: nowrap;
 }
 
 .course-summary-panel {
@@ -1732,6 +1856,8 @@ pre {
   .inline-form,
   .inline-form.parameter-form,
   .capability-strip,
+  .calculation-body,
+  .calc-values,
   .alarm-detail {
     grid-template-columns: 1fr;
   }

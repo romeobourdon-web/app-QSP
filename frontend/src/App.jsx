@@ -6,6 +6,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -29,6 +30,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  Customized,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -535,12 +537,46 @@ function qspInterpretation(chart) {
   };
 }
 
+function asFiniteNumber(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function compactNumbers(values, digits = 6) {
+  const seen = new Set();
+  return values
+    .map((value) => asFiniteNumber(value))
+    .filter((value) => value !== null)
+    .map((value) => Number(value.toFixed(digits)))
+    .filter((value) => {
+      if (seen.has(value)) return false;
+      seen.add(value);
+      return true;
+    });
+}
+
+function controlChartReferences(limits, range = false) {
+  if (range) {
+    return [
+      { key: "target", label: "R barre", shortLabel: "R̄", value: limits?.target, kind: "target" },
+      { key: "upper_control", label: "LSC", shortLabel: "LSC", value: limits?.upper_control, kind: "control" },
+      { key: "lower_control", label: "LIC", shortLabel: "LIC", value: limits?.lower_control, kind: "control" },
+    ];
+  }
+
+  return [
+    { key: "upper_spec", label: "Limite sup. de tolérance", shortLabel: "LST", value: limits?.upper_spec, kind: "tolerance" },
+    { key: "upper_control", label: "Limite sup. de contrôle", shortLabel: "LSC", value: limits?.upper_control, kind: "control" },
+    { key: "target", label: "Cible", shortLabel: "Cible", value: limits?.target, kind: "target" },
+    { key: "lower_control", label: "Limite inf. de contrôle", shortLabel: "LIC", value: limits?.lower_control, kind: "control" },
+    { key: "lower_spec", label: "Limite inf. de tolérance", shortLabel: "LIT", value: limits?.lower_spec, kind: "tolerance" },
+  ];
+}
+
 function controlChartDomain(data, limits, range = false) {
   const values = [
     ...(data || []).map((point) => point.value),
-    limits?.target,
-    limits?.lower_control,
-    limits?.upper_control,
+    ...controlChartReferences(limits, range).map((reference) => reference.value),
   ]
     .map(Number)
     .filter(Number.isFinite);
@@ -560,32 +596,51 @@ function controlChartDomain(data, limits, range = false) {
   return [lower, upper];
 }
 
+function controlChartTicks(limits, range = false) {
+  return compactNumbers(controlChartReferences(limits, range).map((reference) => reference.value)).sort((a, b) => a - b);
+}
+
 function CourseChartLegend({ limits, unit, range = false }) {
-  const rows = range
-    ? [
-        ["R barre", limits?.target, "target"],
-        ["Lim sup. de contrôle", limits?.upper_control, "control"],
-        ["Lim inf. de contrôle", limits?.lower_control, "control"],
-      ]
-    : [
-        ["Cible", limits?.target, "target"],
-        ["Lim sup. de contrôle", limits?.upper_control, "control"],
-        ["Lim inf. de contrôle", limits?.lower_control, "control"],
-        ["TI / IT basse", limits?.lower_spec, "tolerance"],
-        ["TS / IT haute", limits?.upper_spec, "tolerance"],
-      ];
+  const rows = controlChartReferences(limits, range);
+  const visibleRows = range ? rows.filter((item) => item.value !== null && item.value !== undefined) : rows;
 
   return (
     <div className="course-chart-legend" aria-label="Repères de la carte de contrôle">
-      {rows
-        .filter(([, value]) => value !== null && value !== undefined)
-        .map(([label, value, kind]) => (
-          <span className={kind} key={label}>
-            <small>{label}</small>
-            <strong>{displayValue(value, unit)}</strong>
+      {visibleRows.map((item) => {
+        const missing = item.value === null || item.value === undefined;
+        return (
+          <span className={`${item.kind}${missing ? " missing" : ""}`} key={item.key}>
+            <small>{item.shortLabel}</small>
+            <strong>{missing ? "N/A" : displayValue(item.value, unit)}</strong>
           </span>
-        ))}
+        );
+      })}
     </div>
+  );
+}
+
+function ToleranceIntervalMarker({ lower, upper, yAxisMap, offset }) {
+  const lowerValue = asFiniteNumber(lower);
+  const upperValue = asFiniteNumber(upper);
+  const yAxis = yAxisMap ? Object.values(yAxisMap)[0] : null;
+  if (lowerValue === null || upperValue === null || !yAxis?.scale || !offset) return null;
+
+  const yTop = yAxis.scale(upperValue);
+  const yBottom = yAxis.scale(lowerValue);
+  if (!Number.isFinite(yTop) || !Number.isFinite(yBottom) || Math.abs(yBottom - yTop) < 26) return null;
+
+  const x = offset.left + 18;
+  const yMiddle = (yTop + yBottom) / 2;
+
+  return (
+    <g className="it-annotation" aria-label="Intervalle de tolérance">
+      <line x1={x} x2={x} y1={yTop} y2={yBottom} />
+      <path d={`M ${x - 5} ${yTop + 8} L ${x} ${yTop} L ${x + 5} ${yTop + 8}`} />
+      <path d={`M ${x - 5} ${yBottom - 8} L ${x} ${yBottom} L ${x + 5} ${yBottom - 8}`} />
+      <text x={x + 9} y={yMiddle} dominantBaseline="middle">
+        IT
+      </text>
+    </g>
   );
 }
 
@@ -593,6 +648,9 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
   const stroke = range ? "#334155" : "#1d4ed8";
   const targetLabel = range ? `R barre = ${displayMetric(limits?.target, 3)}` : `Cible = ${displayMetric(limits?.target, 3)}`;
   const yDomain = controlChartDomain(data, limits, range);
+  const yTicks = controlChartTicks(limits, range);
+  const references = controlChartReferences(limits, range).filter((reference) => reference.value !== null && reference.value !== undefined);
+  const showToleranceInterval = !range && limits?.lower_spec !== null && limits?.lower_spec !== undefined && limits?.upper_spec !== null && limits?.upper_spec !== undefined;
 
   return (
     <section className={`chart-section ${range ? "range-chart" : "mean-chart"}`}>
@@ -619,6 +677,8 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
                 tickLine={{ stroke: "#94a3b8" }}
                 axisLine={{ stroke: "#64748b" }}
                 tick={{ fill: "#475569", fontSize: 12, fontWeight: 700 }}
+                tickFormatter={(value) => displayMetric(value, 3)}
+                ticks={yTicks.length ? yTicks : undefined}
                 width={62}
                 domain={yDomain}
               />
@@ -629,38 +689,28 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
                   return `Sous-groupe ${label}${item?.timestamp ? ` · ${formatTime(item.timestamp)}` : ""}`;
                 }}
               />
-              {limits?.target !== null && limits?.target !== undefined && (
-                <ReferenceLine
-                  y={limits.target}
-                  stroke={range ? "#334155" : "#2563eb"}
-                  strokeWidth={2}
-                  label={{ value: targetLabel, position: "insideLeft", fill: range ? "#334155" : "#2563eb", fontSize: 12, fontWeight: 800 }}
-                />
-              )}
-              {limits?.lower_control !== null && limits?.lower_control !== undefined && (
-                <ReferenceLine
-                  y={limits.lower_control}
-                  stroke="#ef4444"
-                  strokeDasharray="7 5"
-                  strokeWidth={1.8}
-                  label={{ value: `LIC = ${displayMetric(limits.lower_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 12, fontWeight: 800 }}
-                />
-              )}
-              {limits?.upper_control !== null && limits?.upper_control !== undefined && (
-                <ReferenceLine
-                  y={limits.upper_control}
-                  stroke="#ef4444"
-                  strokeDasharray="7 5"
-                  strokeWidth={1.8}
-                  label={{ value: `LSC = ${displayMetric(limits.upper_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 12, fontWeight: 800 }}
-                />
-              )}
-              {limits?.lower_spec !== null && limits?.lower_spec !== undefined && (
-                <ReferenceLine y={limits.lower_spec} stroke="#111827" strokeDasharray="3 4" label={{ value: "IT / TI", position: "insideBottomLeft", fill: "#111827", fontSize: 12, fontWeight: 800 }} />
-              )}
-              {limits?.upper_spec !== null && limits?.upper_spec !== undefined && (
-                <ReferenceLine y={limits.upper_spec} stroke="#111827" strokeDasharray="3 4" label={{ value: "IT / TS", position: "insideTopLeft", fill: "#111827", fontSize: 12, fontWeight: 800 }} />
-              )}
+              {showToleranceInterval && <Customized component={(props) => <ToleranceIntervalMarker {...props} lower={limits.lower_spec} upper={limits.upper_spec} />} />}
+              {references.map((reference) => {
+                const isTarget = reference.kind === "target";
+                const referenceColor = reference.kind === "control" ? "#ef4444" : reference.kind === "tolerance" ? "#111827" : range ? "#334155" : "#2563eb";
+                const labelValue = reference.key === "target" ? targetLabel : `${reference.shortLabel} = ${displayMetric(reference.value, 3)}`;
+                return (
+                  <ReferenceLine
+                    key={reference.key}
+                    y={reference.value}
+                    stroke={referenceColor}
+                    strokeDasharray={isTarget ? "6 5" : undefined}
+                    strokeWidth={reference.kind === "tolerance" ? 1.7 : 2}
+                    label={{
+                      value: labelValue,
+                      position: reference.key === "target" ? "insideLeft" : "right",
+                      fill: referenceColor,
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  />
+                );
+              })}
               <Line type="linear" dataKey="value" stroke={stroke} strokeWidth={2.6} dot={<ChartDot />} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
@@ -738,6 +788,159 @@ function OperatorSummary({ chart }) {
         <span>{issue ? interpretation.action : guidance.action || interpretation.action}</span>
       </div>
     </section>
+  );
+}
+
+function capabilityBreakdown(chart) {
+  const capability = chart?.capability || {};
+  const limits = chart?.limits || {};
+  const rangeLimits = chart?.range_limits || {};
+  const coefficients = chart?.coefficients || {};
+  const target = asFiniteNumber(limits.target);
+  const lowerControl = asFiniteNumber(limits.lower_control);
+  const upperControl = asFiniteNumber(limits.upper_control);
+  const lowerSpec = asFiniteNumber(limits.lower_spec);
+  const upperSpec = asFiniteNumber(limits.upper_spec);
+  const rbar = asFiniteNumber(capability.r_bar ?? rangeLimits.target);
+  const sigmaCt = asFiniteNumber(capability.sigma_ct ?? capability.sigma_short_term);
+  const sigmaLt = asFiniteNumber(capability.sigma_lt ?? capability.sigma_long_term);
+  const mu = asFiniteNumber(capability.x_bar ?? capability.mean);
+  const a2FromLimits = rbar && upperControl !== null && target !== null ? (upperControl - target) / rbar : null;
+  const a2 = asFiniteNumber(coefficients.A2 ?? coefficients.a2) ?? asFiniteNumber(a2FromLimits);
+  const d2FromSigma = sigmaCt && rbar ? rbar / sigmaCt : null;
+  const d2 = asFiniteNumber(coefficients.D2 ?? coefficients.d2) ?? asFiniteNumber(d2FromSigma);
+  const it = upperSpec !== null && lowerSpec !== null ? upperSpec - lowerSpec : null;
+  const cpkUpperCt = upperSpec !== null && mu !== null && sigmaCt ? (upperSpec - mu) / (3 * sigmaCt) : null;
+  const cpkLowerCt = lowerSpec !== null && mu !== null && sigmaCt ? (mu - lowerSpec) / (3 * sigmaCt) : null;
+  const ppkUpperLt = upperSpec !== null && mu !== null && sigmaLt ? (upperSpec - mu) / (3 * sigmaLt) : null;
+  const ppkLowerLt = lowerSpec !== null && mu !== null && sigmaLt ? (mu - lowerSpec) / (3 * sigmaLt) : null;
+
+  return {
+    target,
+    lowerControl,
+    upperControl,
+    lowerSpec,
+    upperSpec,
+    rbar,
+    sigmaCt,
+    sigmaLt,
+    mu,
+    a2,
+    d2,
+    it,
+    cp: it !== null && sigmaCt ? it / (6 * sigmaCt) : null,
+    pp: it !== null && sigmaLt ? it / (6 * sigmaLt) : null,
+    cpk:
+      cpkUpperCt !== null && cpkLowerCt !== null
+        ? Math.min(cpkUpperCt, cpkLowerCt)
+        : cpkLowerCt !== null
+          ? cpkLowerCt
+          : cpkUpperCt,
+    ppk:
+      ppkUpperLt !== null && ppkLowerLt !== null
+        ? Math.min(ppkUpperLt, ppkLowerLt)
+        : ppkLowerLt !== null
+          ? ppkLowerLt
+          : ppkUpperLt,
+    cpkUpperCt,
+    cpkLowerCt,
+    ppkUpperLt,
+    ppkLowerLt,
+  };
+}
+
+function CalcValue({ label, value, unit = "", digits = 4 }) {
+  return (
+    <span>
+      <small>{label}</small>
+      <strong>{value === null || value === undefined ? "—" : `${displayMetric(value, digits)}${unit ? ` ${unit}` : ""}`}</strong>
+    </span>
+  );
+}
+
+function CalculationDetails({ chart }) {
+  const values = capabilityBreakdown(chart);
+  const unit = chart?.unit || "";
+  const isXbarR = chart?.chart_type === "Xbar_R";
+  const hasBilateralSpecs = values.lowerSpec !== null && values.upperSpec !== null;
+  const hasLowerOnly = values.lowerSpec !== null && values.upperSpec === null;
+  const hasUpperOnly = values.upperSpec !== null && values.lowerSpec === null;
+
+  return (
+    <details className="calculation-details">
+      <summary>
+        <span>
+          <Calculator size={18} />
+          <strong>Détails des calculs</strong>
+        </span>
+        <small>Formules carte X̄/R et capabilité</small>
+        <ChevronDown size={18} />
+      </summary>
+      <div className="calculation-body">
+        <section className="calc-card">
+          <h3>Carte de contrôle des moyennes</h3>
+          {isXbarR ? (
+            <>
+              <div className="calc-values">
+                <CalcValue label="Cible" value={values.target} unit={unit} />
+                <CalcValue label="R̄" value={values.rbar} unit={unit} />
+                <CalcValue label="A2" value={values.a2} />
+                <CalcValue label="D2" value={values.d2} />
+              </div>
+              <div className="calc-formulas">
+                <code>LSC X̄ = cible + A2 × R̄</code>
+                <code>
+                  LSC X̄ = {displayMetric(values.target, 4)} + {displayMetric(values.a2, 4)} × {displayMetric(values.rbar, 4)} ={" "}
+                  {displayMetric(values.upperControl, 4)} {unit}
+                </code>
+                <code>LIC X̄ = cible - A2 × R̄</code>
+                <code>
+                  LIC X̄ = {displayMetric(values.target, 4)} - {displayMetric(values.a2, 4)} × {displayMetric(values.rbar, 4)} ={" "}
+                  {displayMetric(values.lowerControl, 4)} {unit}
+                </code>
+              </div>
+            </>
+          ) : (
+            <p>Ce paramètre n'utilise pas une carte moyenne-étendue X̄/R.</p>
+          )}
+        </section>
+
+        <section className="calc-card">
+          <h3>Capabilité</h3>
+          <div className="calc-values">
+            <CalcValue label="μ observée" value={values.mu} unit={unit} />
+            <CalcValue label="σ court terme" value={values.sigmaCt} unit={unit} />
+            <CalcValue label="σ long terme" value={values.sigmaLt} unit={unit} />
+            <CalcValue label="IT = LST - LIT" value={values.it} unit={unit} />
+          </div>
+          <div className="calc-formulas">
+            {hasBilateralSpecs && (
+              <>
+                <code>Cp = IT / (6 × σCT) = {displayMetric(values.cp, 4)}</code>
+                <code>Cpk = min((LST - μ) / (3 × σCT), (μ - LIT) / (3 × σCT)) = {displayMetric(values.cpk, 4)}</code>
+                <code>Pp = IT / (6 × σLT) = {displayMetric(values.pp, 4)}</code>
+                <code>Ppk = min((LST - μ) / (3 × σLT), (μ - LIT) / (3 × σLT)) = {displayMetric(values.ppk, 4)}</code>
+              </>
+            )}
+            {hasLowerOnly && (
+              <>
+                <code>Tolérance unilatérale basse : Cp bilatéral non calculé.</code>
+                <code>Cpk bas = (μ - LIT) / (3 × σCT) = {displayMetric(values.cpkLowerCt, 4)}</code>
+                <code>Ppk bas = (μ - LIT) / (3 × σLT) = {displayMetric(values.ppkLowerLt, 4)}</code>
+              </>
+            )}
+            {hasUpperOnly && (
+              <>
+                <code>Tolérance unilatérale haute : Cp bilatéral non calculé.</code>
+                <code>Cpk haut = (LST - μ) / (3 × σCT) = {displayMetric(values.cpkUpperCt, 4)}</code>
+                <code>Ppk haut = (LST - μ) / (3 × σLT) = {displayMetric(values.ppkUpperLt, 4)}</code>
+              </>
+            )}
+            {!hasBilateralSpecs && !hasLowerOnly && !hasUpperOnly && <code>Capabilité non calculée : aucune limite de tolérance configurée.</code>}
+          </div>
+        </section>
+      </div>
+    </details>
   );
 }
 
@@ -1056,6 +1259,7 @@ function ChartView({ config, status, route, role, setRoute, refresh }) {
               height={180}
             />
           )}
+          <CalculationDetails chart={chart} />
           {role === "quality" && <CapabilityPanel chart={chart} />}
           {role === "quality" && <RulesDetectionPanel chart={chart} onRuleChange={changeRule} />}
         </div>
