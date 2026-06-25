@@ -436,7 +436,7 @@ def _line_state(
     denominator = max(bottle_count - 1, 1)
     now = datetime.now(timezone.utc)
     if line_running and bottle_count > 1:
-        started_at = session_started_at or now
+        started_at = session_started_at or datetime.fromtimestamp(0, timezone.utc)
         elapsed_seconds = max((now - started_at).total_seconds(), 0)
         spacing_percent = 100.0 / denominator
         motion_phase = ((elapsed_seconds / max(cycle_seconds, 1)) % 1) * spacing_percent
