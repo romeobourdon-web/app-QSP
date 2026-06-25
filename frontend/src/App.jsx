@@ -306,6 +306,7 @@ function HomeLine({ status, config, setRoute, role, refresh }) {
   const lineState = status?.line_state || {};
   const activeFormat = config?.formats?.find((format) => format.id === status?.active_format_id);
   const lineRunning = lineState.running ?? true;
+  const cycleSeconds = Number(lineState.cycle_seconds || 2);
 
   return (
     <main className="home-view">
@@ -322,7 +323,7 @@ function HomeLine({ status, config, setRoute, role, refresh }) {
       </section>
 
       <section className="line-kpi-row">
-        <div className="kpi-cell primary-kpi">
+        <div className={`kpi-cell primary-kpi ${lineRunning ? "live-kpi" : ""}`}>
           <span>Flacons sur la ligne</span>
           <strong>{displayInteger(lineState.bottles_on_line)}</strong>
           <small>capacité simulée {displayInteger(lineState.line_capacity)}</small>
@@ -354,17 +355,17 @@ function HomeLine({ status, config, setRoute, role, refresh }) {
           </div>
           <span className="simulation-pill">
             <Play size={15} />
-            {lineState.mode_label || "Simulation"}
+            {lineState.mode_label || "Simulation"} · {lineRunning ? "flux actif" : "flux arrêté"}
           </span>
         </div>
 
-        <div className="line-map">
+        <div className={`line-map ${lineRunning ? "running" : "stopped"}`} style={{ "--line-cycle": `${cycleSeconds}s` }}>
           <div className="conveyor-belt" aria-label="Convoyeur simulé">
-            {(lineState.bottles || []).map((bottle) => (
+            {(lineState.bottles || []).map((bottle, index) => (
               <span
                 className={`sim-bottle ${statusInfo(bottle.status).className}`}
                 key={bottle.id}
-                style={{ left: `${bottle.progress}%` }}
+                style={{ left: `${bottle.progress}%`, "--flow-delay": `${(index % 9) * -0.16}s` }}
                 title={`Flacon ${bottle.id}`}
               >
                 <small>{bottle.id}</small>
@@ -461,7 +462,7 @@ function ChartDot(props) {
   const { cx, cy, payload } = props;
   const status = statusInfo(payload.status).className;
   const fill = status === "violation" ? "#ef4444" : status === "warning" ? "#f59e0b" : "#2563eb";
-  const radius = status === "ok" ? 2.2 : 5.2;
+  const radius = status === "ok" ? 3 : 5.4;
   return <circle cx={cx} cy={cy} r={radius} fill={fill} stroke="#ffffff" strokeWidth={status === "ok" ? 0 : 1.5} />;
 }
 
@@ -534,6 +535,31 @@ function qspInterpretation(chart) {
   };
 }
 
+function controlChartDomain(data, limits, range = false) {
+  const values = [
+    ...(data || []).map((point) => point.value),
+    limits?.target,
+    limits?.lower_control,
+    limits?.upper_control,
+  ]
+    .map(Number)
+    .filter(Number.isFinite);
+
+  if (!values.length) return range ? [0, "auto"] : ["auto", "auto"];
+
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  if (range) min = Math.min(0, min);
+
+  const targetMagnitude = Math.max(Math.abs(Number(limits?.target) || 0), 1);
+  const spread = Math.max(max - min, targetMagnitude * 0.01);
+  const padding = spread * 0.14;
+  const lower = range ? Math.max(0, min - padding) : min - padding;
+  const upper = max + padding;
+
+  return [lower, upper];
+}
+
 function CourseChartLegend({ limits, unit, range = false }) {
   const rows = range
     ? [
@@ -566,6 +592,7 @@ function CourseChartLegend({ limits, unit, range = false }) {
 function ControlChart({ title, data, limits, unit, range = false, height = 300 }) {
   const stroke = range ? "#334155" : "#1d4ed8";
   const targetLabel = range ? `R barre = ${displayMetric(limits?.target, 3)}` : `Cible = ${displayMetric(limits?.target, 3)}`;
+  const yDomain = controlChartDomain(data, limits, range);
 
   return (
     <section className={`chart-section ${range ? "range-chart" : "mean-chart"}`}>
@@ -579,7 +606,7 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
       <div className="chart-box">
         {data?.length ? (
           <ResponsiveContainer width="100%" height={height}>
-            <LineChart data={data} margin={{ top: 16, right: 112, bottom: 10, left: 6 }}>
+            <LineChart data={data} margin={{ top: 18, right: 150, bottom: 10, left: 6 }}>
               <CartesianGrid strokeDasharray="4 4" stroke="#d7dee8" vertical />
               <XAxis
                 dataKey="index"
@@ -593,7 +620,7 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
                 axisLine={{ stroke: "#64748b" }}
                 tick={{ fill: "#475569", fontSize: 12, fontWeight: 700 }}
                 width={62}
-                domain={range ? [0, "auto"] : ["auto", "auto"]}
+                domain={yDomain}
               />
               <Tooltip
                 formatter={(value) => displayValue(value, unit)}
@@ -616,7 +643,7 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
                   stroke="#ef4444"
                   strokeDasharray="7 5"
                   strokeWidth={1.8}
-                  label={{ value: `Lim inf contrôle = ${displayMetric(limits.lower_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 12, fontWeight: 800 }}
+                  label={{ value: `LIC = ${displayMetric(limits.lower_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 12, fontWeight: 800 }}
                 />
               )}
               {limits?.upper_control !== null && limits?.upper_control !== undefined && (
@@ -625,7 +652,7 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
                   stroke="#ef4444"
                   strokeDasharray="7 5"
                   strokeWidth={1.8}
-                  label={{ value: `Lim sup contrôle = ${displayMetric(limits.upper_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 12, fontWeight: 800 }}
+                  label={{ value: `LSC = ${displayMetric(limits.upper_control, 3)}`, position: "right", fill: "#ef4444", fontSize: 12, fontWeight: 800 }}
                 />
               )}
               {limits?.lower_spec !== null && limits?.lower_spec !== undefined && (
@@ -634,7 +661,7 @@ function ControlChart({ title, data, limits, unit, range = false, height = 300 }
               {limits?.upper_spec !== null && limits?.upper_spec !== undefined && (
                 <ReferenceLine y={limits.upper_spec} stroke="#111827" strokeDasharray="3 4" label={{ value: "IT / TS", position: "insideTopLeft", fill: "#111827", fontSize: 12, fontWeight: 800 }} />
               )}
-              <Line type="monotone" dataKey="value" stroke={stroke} strokeWidth={2.6} dot={<ChartDot />} isAnimationActive={false} />
+              <Line type="linear" dataKey="value" stroke={stroke} strokeWidth={2.6} dot={<ChartDot />} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
         ) : (
@@ -1697,6 +1724,13 @@ export default function App() {
     const ws = new WebSocket(api.wsUrl);
     ws.onmessage = (event) => setStatus(JSON.parse(event.data));
     return () => ws.close();
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      api.getStatus().then(setStatus).catch(() => {});
+    }, 1600);
+    return () => window.clearInterval(timer);
   }, []);
 
   if (!config || !status) {

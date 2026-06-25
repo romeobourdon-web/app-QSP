@@ -434,9 +434,17 @@ def _line_state(
     else:
         bottle_count = min(capacity, cycle_count)
     denominator = max(bottle_count - 1, 1)
+    now = datetime.now(timezone.utc)
+    if line_running and bottle_count > 1:
+        started_at = session_started_at or now
+        elapsed_seconds = max((now - started_at).total_seconds(), 0)
+        spacing_percent = 100.0 / denominator
+        motion_phase = ((elapsed_seconds / max(cycle_seconds, 1)) % 1) * spacing_percent
+    else:
+        motion_phase = 0.0
     bottles: list[dict[str, Any]] = []
     for age in range(bottle_count):
-        progress = round((age / denominator) * 100, 2)
+        progress = round(((age / denominator) * 100 + motion_phase) % 100, 2)
         nearest_station = None
         nearest_distance = 1000.0
         for station in stations:
